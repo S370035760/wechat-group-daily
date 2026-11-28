@@ -1,6 +1,8 @@
 # 微信群聊日报 · WeChat Group Daily
 
-**[打开在线演示](https://s370035760.github.io/wechat-group-daily/)** · 无需登录，使用虚构数据。
+**[打开在线演示](https://s370035760.github.io/wechat-group-daily/)** · **[下载 v4 技能 ZIP](https://github.com/S370035760/wechat-group-daily/releases/download/v4/wechat-group-daily-v4.zip)**
+
+在线演示无需登录，使用虚构数据。
 
 把已有的本机微信群记录整理成一份支持搜索、切换群和核对出处的日报。适用于 Codex 技能。
 
