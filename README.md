@@ -2,6 +2,8 @@
 
 **[打开在线演示](https://s370035760.github.io/wechat-group-daily/)** · **[下载 v4 技能 ZIP](https://github.com/S370035760/wechat-group-daily/releases/download/v4/wechat-group-daily-v4.zip)**
 
+**[下载 Mac 预览版 ZIP（Apple Silicon）](https://github.com/S370035760/wechat-group-daily/releases/download/v4-macos-preview.1/wechat-group-daily-v4-macos-preview.zip)** · 真实微信读库还没实测；首次初始化和头像缓存也待 Mac 实机验收。
+
 在线演示无需登录，使用虚构数据。
 
 把已有的本机微信群记录整理成一份支持搜索、切换群和核对出处的日报。适用于 Codex 技能。
