@@ -1,0 +1,30 @@
+name: Apple Silicon Mac preview smoke test
+
+on:
+  push:
+    branches: [macos-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate the delivery ZIP with synthetic group messages
+        run: |
+          test "$(uname -m)" = arm64
+          python3 macos/smoke.py macos/wechat-group-daily-v4-macos-preview.zip
+      - name: Install and run the pinned wx-cli binary without a WeChat account
+        run: |
+          scratch="$(mktemp -d)"
+          unzip -q macos/wechat-group-daily-v4-macos-preview.zip -d "$scratch"
+          bash "$scratch/install-wx-macos.sh"
+          test "$(lipo -archs "$HOME/.local/bin/wx")" = arm64
+          "$HOME/.local/bin/wx" --help
