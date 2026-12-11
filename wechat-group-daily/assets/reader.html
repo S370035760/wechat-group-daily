@@ -235,11 +235,15 @@ button.ed-chip:hover,.ed-person-link:hover {background:#e2ecfc}
   .main {border:0;box-shadow:none}
 }
 
+
+.week-date-row {grid-template-columns:60px minmax(0,1fr) 45px;cursor:default}
+.week-date-row .rankvalue {text-align:right}
+.week-activity {max-height:230px;overflow:auto;scrollbar-width:thin}
 </style>
 </head>
 <body>
 <div class="topbar">
- <div class="brand"><span class="brandmark" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span>群聊日报<span id="sampleBadge" class="sample-badge" hidden>演示数据</span></div>
+ <div class="brand"><span class="brandmark" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span id="brandTitle">群聊日报</span><span id="sampleBadge" class="sample-badge" hidden>演示数据</span></div>
  <div class="topright"><span class="live"><span class="dot"></span><span id="generated"></span></span><button class="btn" id="exportAll" type="button">↓ 导出全部日报</button><button class="btn" id="printTop" type="button">打印 / PDF</button></div>
 </div>
 <div class="shell">
@@ -258,35 +262,97 @@ button.ed-chip:hover,.ed-person-link:hover {background:#e2ecfc}
 <script>
 (()=>{'use strict';
 const D=JSON.parse(document.getElementById('dailyData').textContent),$=s=>document.querySelector(s),n=x=>Number(x).toLocaleString('zh-CN');
+const weekly=Boolean(D.period);
+const reportType=weekly?'周报':'日报';
+const dateLabel=weekly?D.period.start+' 至 '+D.period.end:D.date;
+const returnLabel=weekly?'本周总览':'当日汇总';
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=u=>/^https?:\/\//i.test(u||'')?e(u):'';
 const icon=(name)=>({group:'♧',message:'▢',report:'▤',hot:'♨'})[name]||'•';
 let selected=null,filter='',toastTimer;
 $('#sampleBadge').hidden=!D.demo;
 $('#generated').textContent='生成于 '+D.generatedAt.slice(5,16).replace('T',' ');
-$('#reportDate').textContent=D.date.replaceAll('-','/');
-$('#sideMeta').textContent=D.date+' · '+D.readableReports+' 份日报 · '+(D.activeGroups-D.readableReports)+' 群内容不足';
+$('#brandTitle').textContent='群聊'+reportType;
+$('#exportAll').textContent=weekly?'↓ 导出全部周报':'↓ 导出全部日报';
+$('#reportDate').textContent=weekly?D.period.start.slice(5).replace('-','/')+'–'+D.period.end.slice(5).replace('-','/'):D.date.replaceAll('-','/');
+$('#sideMeta').textContent=weekly?D.period.days.length+' 天区间 · '+D.readableReports+' 份周报':
+  D.date+' · '+D.readableReports+' 份日报 · '+(D.activeGroups-D.readableReports)+' 群内容不足';
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,2600)}
 function nav(){const items=D.groups.filter(g=>(g.name+' '+g.summary+' '+g.topics.map(t=>t.title+' '+t.text).join(' ')).toLowerCase().includes(filter));
-$('#groupNav').innerHTML='<button type="button" class="navitem '+(!selected?'active':'')+'" data-group="" aria-current="'+(!selected?'page':'false')+'"><span class="navtitle"><span aria-hidden="true">▦</span><span class="navname">当日汇总</span><span class="navcount">'+D.activeGroups+' 个群</span></span><span class="navpreview">'+e(D.overview[0])+'</span></button>'+items.map(g=>'<button type="button" class="navitem '+(g.id===selected?'active':'')+'" data-group="'+e(g.id)+'" aria-current="'+(g.id===selected?'page':'false')+'"><span class="navtitle"><span class="navname">'+e(g.name)+'</span><span class="navcount">'+n(g.count)+' 条</span>'+(g.limited?'<span class="badge">待解析</span>':'')+'</span><span class="navpreview">'+e(g.summary)+'</span></button>').join('')+(items.length?'':'<div class="empty">没有找到匹配的群</div>')}
+$('#groupNav').innerHTML='<button type="button" class="navitem '+(!selected?'active':'')+'" data-group="" aria-current="'+(!selected?'page':'false')+'"><span class="navtitle"><span aria-hidden="true">▦</span><span class="navname">'+returnLabel+'</span><span class="navcount">'+D.activeGroups+' 个群</span></span><span class="navpreview">'+e(D.overview[0])+'</span></button>'+items.map(g=>'<button type="button" class="navitem '+(g.id===selected?'active':'')+'" data-group="'+e(g.id)+'" aria-current="'+(g.id===selected?'page':'false')+'"><span class="navtitle"><span class="navname">'+e(g.name)+'</span><span class="navcount">'+n(g.count)+' 条</span>'+(g.limited?'<span class="badge">待解析</span>':'')+'</span><span class="navpreview">'+e(g.summary)+'</span></button>').join('')+(items.length?'':'<div class="empty">没有找到匹配的群</div>')}
 function chipSources(sources){const chats=[...new Map(sources.map(s=>[s.groupId,s])).values()];return '<div class="chips">'+chats.map(s=>'<button type="button" class="chip" data-group="'+e(s.groupId)+'">'+e(s.chat)+'</button>').join('')+'</div>'}
-function sourcesBlock(sources){return '<details class="sourceblock"><summary>查看原消息出处 · '+sources.length+' 条</summary>'+sources.map(s=>'<div class="sourceitem"><div class="sourcehead">'+e(s.time)+' · '+e(s.sender)+' · 消息 '+s.localId+'</div><p>'+e(s.text)+'</p></div>').join('')+'</details>'}
+function sourcesBlock(sources){return '<details class="sourceblock"><summary>查看原消息出处 · '+sources.length+' 条</summary>'+sources.map(s=>'<div class="sourceitem"><div class="sourcehead">'+e(s.time)+' · '+e(s.sender)+(weekly?'':' · 消息 '+s.localId)+'</div><p>'+e(s.text)+'</p></div>').join('')+'</details>'}
 function topic(t,i,withChips=true){return '<article class="insight"><div class="insighttitle">'+(i!==null?'<span class="insightindex">'+String(i+1).padStart(2,'0')+'</span>':'')+'<span>'+e(t.title)+'</span><span class="kind">'+e(t.label||t.kind)+'</span>'+(t.status?'<span class="badge">'+e(t.status)+'</span>':'')+'</div><p>'+e(t.text)+'</p>'+(withChips?chipSources(t.sources):'')+sourcesBlock(t.sources)+'</article>'}
 function stat(label,value,note,type){return '<div class="stat"><div class="statlabel"><span aria-hidden="true">'+icon(type)+'</span>'+e(label)+'</div><div class="statvalue">'+n(value)+'</div><div class="statnote">'+e(note)+'</div></div>'}
 function rank(){const max=D.groups[0].count;return '<div class="chart"><h2 class="charttitle">最活跃的群<span class="chartnote">点击查看单群日报</span></h2>'+D.groups.slice(0,8).map((g,i)=>'<button type="button" class="rankrow" data-group="'+e(g.id)+'" aria-label="查看'+e(g.name)+'日报，'+g.count+'条消息"><span class="ranknum">'+(i+1)+'</span><span class="rankname">'+e(g.name)+'</span><span class="track"><span class="fill" style="display:block;width:'+(g.count/max*100).toFixed(1)+'%"></span></span><span class="rankvalue">'+n(g.count)+'</span></button>').join('')+'</div>'}
 function histogram(hours){const max=Math.max(...hours),step=Math.max(1,Math.ceil(max/4)),ceil=step*4,W=440,H=230,L=36,R=6,T=9,B=27,cw=(W-L-R)/24,ph=H-T-B,peak=hours.indexOf(max);let svg='<svg class="hourchart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="24小时消息数量分布，'+peak+'点最高，共'+max+'条">';for(let j=0;j<=4;j++){const v=ceil*j/4,y=H-B-v/ceil*ph;svg+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end">'+Math.round(v)+'</text>'}hours.forEach((v,i)=>{const h=v/ceil*ph,x=L+i*cw+2;svg+='<rect x="'+x+'" y="'+(H-B-h)+'" width="'+(cw-4)+'" height="'+h+'" rx="2" fill="'+(i===peak?'#1856c4':'#94b7ec')+'"><title>'+i+':00—'+(i+1)+':00：'+v+' 条</title></rect>';if([0,6,12,18,23].includes(i))svg+='<text x="'+(x+(cw-4)/2)+'" y="'+(H-7)+'" text-anchor="middle">'+i+'</text>'});return svg+'</svg>'}
 function hourPanel(hours){return '<div class="chart"><h2 class="charttitle">24 小时分布<span class="chartnote">'+e(D.timezone)+'</span></h2>'+histogram(hours)+'</div>'}
 function resourceTable(items){return '<table class="resource-table"><thead><tr><th>资源 / 资料</th><th>类型</th><th class="group-column">来自群聊</th></tr></thead><tbody>'+items.map(r=>'<tr><td>'+(safe(r.url)?'<a href="'+safe(r.url)+'" target="_blank" rel="noopener noreferrer">'+e(r.title)+' ↗</a>':e(r.title))+(r.note?'<div class="resnote">'+e(r.note)+'</div>':'')+'</td><td><span class="resource-type">'+e(r.kind||'群内链接')+'</span></td><td class="group-column">'+e(r.chat||'')+'</td></tr>').join('')+'</tbody></table>'}
-function head(title,subtitle,isGroup){return '<header class="mainhead"><div>'+(isGroup?'<button class="back" data-group="" type="button">← 返回当日汇总</button>':'')+'<h1>'+e(title)+'</h1><div class="subtitle">'+e(subtitle)+'</div></div><div class="headbuttons"><button class="btn" id="exportCurrent" type="button">↓ 导出 Markdown</button><button class="btn" id="showResources" type="button">资源与资料 ↗</button></div></header>'}
-function overview(){const delta=D.totalMessages-D.previousMessages;return head('每日群聊总览 · '+D.date,'根据 '+D.readableReports+' 份群日报汇总 · 另 '+(D.activeGroups-D.readableReports)+' 群仅有占位内容 · 本地数据读取于 '+D.collectedAt.slice(0,19).replace('T',' '),false)+'<div class="content"><div class="stats">'+stat('范围内的群',D.totalGroups,'当天有消息 '+D.activeGroups+' 个','group')+stat('消息总数',D.totalMessages,'比前一天'+(delta>=0?'多 ':'少 ')+n(Math.abs(delta))+' 条','message')+stat('已整理日报',D.readableReports,'另 '+(D.activeGroups-D.readableReports)+' 群内容不足','report')+stat('精选要点',D.highlights.length,'可检索分享链接 '+D.resourceLinkCount+' 个','hot')+'</div><div class="charts">'+rank()+hourPanel(D.hours)+'</div><section class="section"><h2>今日概况</h2>'+D.overview.map(p=>'<p class="overviewlead">'+e(p)+'</p>').join('')+'</section><section class="section" id="insights"><h2>今日要点</h2>'+D.highlights.map((t,i)=>topic(t,i)).join('')+'</section><section class="section" id="resources"><h2>资源与资料</h2>'+resourceTable(D.featured)+'<p class="resnote">文件请在原群消息中查找；外部链接仅作资源索引。</p></section><section class="section"><h2>值得继续跟进</h2>'+D.followups.map(t=>'<div class="followitem"><span class="followdot"></span><div><strong>'+e(t.title)+'</strong><p>'+e(t.text)+'</p>'+chipSources(t.sources)+sourcesBlock(t.sources)+'</div></div>').join('')+'</section>'+footer()+'</div>'}
-function footer(){return '<footer class="scope"><div class="type-list">'+Object.entries(D.types).map(([k,v])=>'<span>'+e(k)+'<b>'+n(v)+'</b></span>').join('')+'</div><p>'+e(D.scopeNote)+'</p><div>日报日期 '+D.date+' · 本地手动生成 · 本页面不收发微信消息</div></footer>'}
-function groupView(g){const delta=g.count-g.previousCount,readable=g.topics.reduce((n,t)=>n+t.sources.length,0),res=D.featured.filter(r=>r.chat===g.name);return head(g.name+' · '+D.date,'单群日报 · '+n(g.count)+' 条消息 · '+g.firstTime.slice(11)+'—'+g.lastTime.slice(11),true)+'<div class="content"><div class="stats">'+stat('当天消息',g.count,'前一天 '+g.previousCount+' 条','message')+stat('整理主题',g.topics.length,g.limited?'原文暂不可读':'按讨论主题合并','report')+stat('可检索链接',g.resources.length,'同一链接去重计数','group')+stat('消息出处',readable,'可展开查看原消息','hot')+'</div><section class="section"><h2>群聊概况</h2><p>'+e(g.intro)+'</p>'+(g.limited?'<div class="quietnote">当天有分享记录，但当前客户端未提供可读正文，因此本页不推测分享内容。</div>':'')+'</section><section class="section"><h2>主要讨论</h2>'+g.topics.map((t,i)=>topic(t,i,false)).join('')+'</section>'+(res.length?'<section class="section" id="resources"><h2>资源与资料</h2>'+resourceTable(res)+'</section>':'<div id="resources"></div>')+hourPanel(g.hours)+'<footer class="scope">'+e(D.scopeNote)+'<p>消息类型：'+Object.entries(g.types).map(([k,v])=>e(k)+' '+v+' 条').join(' · ')+'</p></footer></div>'}
-function render(scroll){nav();const g=D.groups.find(g=>g.id===selected);$('#main').innerHTML=g?groupView(g):overview();if(g)installGroupPages(g);$('#exportCurrent').onclick=()=>exportMD(false);$('#showResources').onclick=()=>{const el=$('#resources');if(el&&el.textContent.trim()){if(g)showGroupPage('detail');el.scrollIntoView({behavior:'smooth',block:'start'})}else toast('这个群当天没有可单独列出的资料入口')};if(scroll)$('#main').scrollIntoView({behavior:'smooth',block:'start'})}
+function head(title,subtitle,isGroup){return '<header class="mainhead"><div>'+(isGroup?'<button class="back" data-group="" type="button">← 返回'+returnLabel+'</button>':'')+'<h1>'+e(title)+'</h1><div class="subtitle">'+e(subtitle)+'</div></div><div class="headbuttons"><button class="btn" id="exportCurrent" type="button">↓ 导出 Markdown</button><button class="btn" id="showResources" type="button">'+(weekly?'本周跟进 ↗':'资源与资料 ↗')+'</button></div></header>'}
+function overview(){if(weekly)return weekOverview();const delta=D.totalMessages-D.previousMessages;return head('每日群聊总览 · '+D.date,'根据 '+D.readableReports+' 份群日报汇总 · 另 '+(D.activeGroups-D.readableReports)+' 群仅有占位内容 · 本地数据读取于 '+D.collectedAt.slice(0,19).replace('T',' '),false)+'<div class="content"><div class="stats">'+stat('范围内的群',D.totalGroups,'当天有消息 '+D.activeGroups+' 个','group')+stat('消息总数',D.totalMessages,'比前一天'+(delta>=0?'多 ':'少 ')+n(Math.abs(delta))+' 条','message')+stat('已整理日报',D.readableReports,'另 '+(D.activeGroups-D.readableReports)+' 群内容不足','report')+stat('精选要点',D.highlights.length,'可检索分享链接 '+D.resourceLinkCount+' 个','hot')+'</div><div class="charts">'+rank()+hourPanel(D.hours)+'</div><section class="section"><h2>今日概况</h2>'+D.overview.map(p=>'<p class="overviewlead">'+e(p)+'</p>').join('')+'</section><section class="section" id="insights"><h2>今日要点</h2>'+D.highlights.map((t,i)=>topic(t,i)).join('')+'</section><section class="section" id="resources"><h2>资源与资料</h2>'+resourceTable(D.featured)+'<p class="resnote">文件请在原群消息中查找；外部链接仅作资源索引。</p></section><section class="section"><h2>值得继续跟进</h2>'+D.followups.map(t=>'<div class="followitem"><span class="followdot"></span><div><strong>'+e(t.title)+'</strong><p>'+e(t.text)+'</p>'+chipSources(t.sources)+sourcesBlock(t.sources)+'</div></div>').join('')+'</section>'+footer()+'</div>'}
+function footer(){return '<footer class="scope"><div class="type-list">'+Object.entries(D.types).map(([k,v])=>'<span>'+e(k)+'<b>'+n(v)+'</b></span>').join('')+'</div><p>'+e(D.scopeNote)+'</p><div>'+reportType+'日期 '+e(dateLabel)+' · 本地手动生成 · 本页面不收发微信消息</div></footer>'}
+function groupView(g){if(weekly)return weekDetail(g);const delta=g.count-g.previousCount,readable=g.topics.reduce((n,t)=>n+t.sources.length,0),res=D.featured.filter(r=>r.chat===g.name);return head(g.name+' · '+D.date,'单群日报 · '+n(g.count)+' 条消息 · '+g.firstTime.slice(11)+'—'+g.lastTime.slice(11),true)+'<div class="content"><div class="stats">'+stat('当天消息',g.count,'前一天 '+g.previousCount+' 条','message')+stat('整理主题',g.topics.length,g.limited?'原文暂不可读':'按讨论主题合并','report')+stat('可检索链接',g.resources.length,'同一链接去重计数','group')+stat('消息出处',readable,'可展开查看原消息','hot')+'</div><section class="section"><h2>群聊概况</h2><p>'+e(g.intro)+'</p>'+(g.limited?'<div class="quietnote">当天有分享记录，但当前客户端未提供可读正文，因此本页不推测分享内容。</div>':'')+'</section><section class="section"><h2>主要讨论</h2>'+g.topics.map((t,i)=>topic(t,i,false)).join('')+'</section>'+(res.length?'<section class="section" id="resources"><h2>资源与资料</h2>'+resourceTable(res)+'</section>':'<div id="resources"></div>')+hourPanel(g.hours)+'<footer class="scope">'+e(D.scopeNote)+'<p>消息类型：'+Object.entries(g.types).map(([k,v])=>e(k)+' '+v+' 条').join(' · ')+'</p></footer></div>'}
+
+function weekDays(){
+  const max=Math.max(1,...D.period.days.map(d=>d.count));
+  const rows=D.period.days.map(d=>{
+    const dateText=d.date.slice(5).replace('-','/');
+    const width=(d.count/max*100).toFixed(1)+'%';
+    return '<div class="rankrow week-date-row" aria-label="'+e(d.date)+'，'+n(d.count)+' 条">'
+      +'<span>'+e(dateText)+'</span><span class="track"><span class="fill" style="display:block;width:'+width+'"></span></span>'
+      +'<span class="rankvalue">'+n(d.count)+'</span></div>';
+  }).join('');
+  return '<div class="chart"><h2 class="charttitle">逐日消息<span class="chartnote">本机记录</span></h2>'
+    +'<div class="week-activity">'+rows+'</div></div>';
+}
+
+function weekFollowups(items){
+  const body=items.map(t=>'<div class="followitem"><span class="followdot"></span><div><strong>'
+    +e(t.title)+'</strong><p>'+e(t.text)+'</p>'+sourcesBlock(t.sources)+'</div></div>').join('');
+  return body?'<section class="section" id="resources"><h2>本周建议跟进</h2>'+body+'</section>':'<div id="resources"></div>';
+}
+
+function weekOverview(){
+  const observed=D.period.days.filter(d=>d.count>0).length;
+  const title=(D.groups.length===1?D.groups[0].name+'｜':'微信群聊')+'周报总览';
+  return head(title,dateLabel+' · '+D.timezone,false)
+    +'<div class="content"><div class="stats">'
+    +stat('本周消息',D.totalMessages,'本机可读取的记录','message')
+    +stat('有记录天数',observed,'统计覆盖 '+D.period.days.length+' 天','group')
+    +stat('已整理群',D.activeGroups,'可从左侧进入单群','report')
+    +stat('核心议题',D.highlights.length,'来自实际消息讨论','hot')
+    +'</div><div class="charts">'+weekDays()+hourPanel(D.hours)+'</div>'
+    +'<section class="section"><h2>本周概况</h2>'
+    +D.overview.map(p=>'<p class="overviewlead">'+e(p)+'</p>').join('')+'</section>'
+    +'<section class="section" id="insights"><h2>本周要点</h2>'
+    +D.highlights.map((t,i)=>topic(t,i)).join('')+'</section>'+weekFollowups(D.followups)+footer()+'</div>';
+}
+
+function weekDetail(g){
+  const sources=g.topics.reduce((count,t)=>count+t.sources.length,0);
+  return head(g.name+' · 周报',dateLabel+' · '+n(g.count)+' 条消息',true)
+    +'<div class="content"><div class="stats">'
+    +stat('本周消息',g.count,'本机已有记录','message')
+    +stat('整理主题',g.topics.length,'按讨论内容合并','report')
+    +stat('发言成员',g.activeMemberCount,'按账号去重','group')
+    +stat('消息出处',sources,'可展开查看原消息','hot')+'</div>'
+    +'<section class="section"><h2>群聊概况</h2><p>'+e(g.intro)+'</p></section>'
+    +'<section class="section"><h2>主要讨论</h2>'+g.topics.map((t,i)=>topic(t,i,false)).join('')+'</section>'
+    +weekFollowups(g.openQuestions||[])+hourPanel(g.hours)+footer()+'</div>';
+}
+
+function weekMarkdown(all){
+  const selectedGroup=D.groups.find(g=>g.id===selected);
+  const groups=selectedGroup&&!all?[selectedGroup]:D.groups;
+  return '# 微信群聊周报｜'+dateLabel+'\n\n'+groups.map(groupMD).join('\n\n')+'\n\n---\n'+D.scopeNote+'\n';
+}
+
+function render(scroll){nav();const g=D.groups.find(g=>g.id===selected);$('#main').innerHTML=g?groupView(g):overview();if(g)installGroupPages(g);$('#exportCurrent').onclick=()=>exportMD(false);$('#showResources').onclick=()=>{const el=$('#resources');if(el&&el.textContent.trim()){if(g)showGroupPage('detail');el.scrollIntoView({behavior:'smooth',block:'start'})}else toast(weekly?'这期暂无跟进条目':'这个群当天没有可单独列出的资料入口')};if(scroll)$('#main').scrollIntoView({behavior:'smooth',block:'start'})}
 
 function hourMinute(time){return e(time.slice(11,16))}
 function editionCover(g,label,title,description,extra=''){
   return `<header class="ed-cover">
-    <div class="ed-meta"><span>${e(g.name)} · ${label}</span><time>${e(D.date)}</time></div>
+    <div class="ed-meta"><span>${e(g.name)} · ${label}</span><time>${e(dateLabel)}</time></div>
     <h2>${e(title)}</h2><p class="ed-deck">${e(description)}</p>${extra}
   </header>`;
 }
@@ -316,15 +382,15 @@ function groupEssence(g){
   const metrics=[[g.count,'条消息'],[g.topics.length,'个讨论主题'],[g.activeMemberCount??0,'位可识别发言成员']];
   const stats=`<div class="ed-metrics">${metrics.map(([value,label])=>
     `<div class="ed-metric"><strong>${n(value)}</strong><span>${label}</span></div>`).join('')}</div>
-    <p class="ed-time">发言时段 ${hourMinute(g.firstTime)}—${hourMinute(g.lastTime)}</p>`;
+    <p class="ed-time"> ${weekly?'本机记录 '+e(g.firstTime)+' 至 '+e(g.lastTime):'发言时段 '+hourMinute(g.firstTime)+'—'+hourMinute(g.lastTime)}</p>`;
   const cover=editionCover(g,'群聊精华',g.featureHeadline||'群聊精华',g.summary,stats);
   const issues=questions.map(q=>`<article class="ed-question"><h4>${e(q.title)}</h4>
     <p>${e(q.text)}</p>${sourcesBlock(q.sources)}</article>`).join('');
   const ranking=rank.map((p,i)=>`<li class="ed-rank"><span class="ed-index">${i+1}</span>
     ${memberIcon(p.id,p.name)}<strong>${e(p.name)}</strong><small>${n(p.count)} 条</small></li>`).join('');
   return `<div class="feature-page">${cover}<div class="ed-body">
-    <div class="ed-lead"><h3>今日主线</h3><p>${e(g.featureStory||g.intro)}</p></div>
-    <section class="ed-section"><h3>今天在聊什么</h3>
+    <div class="ed-lead"><h3>${weekly?'本周主线':'今日主线'}</h3><p>${e(g.featureStory||g.intro)}</p></div>
+    <section class="ed-section"><h3>${weekly?'本周聊了什么':'今天在聊什么'}</h3>
       <div class="ed-topic-grid">${g.topics.map(t=>featureTopic(t,portraits)).join('')}</div>
     </section>
     <div class="ed-pair">
@@ -338,8 +404,8 @@ function groupEssence(g){
 }
 function groupPortraits(g){
   const list=g.portraits||[];
-  const description=list.length ? `从 ${n(g.count)} 条群聊消息中选出 ${n(list.length)} 位群友，记录他们当天做了什么。`
-    : '这期日报暂无经原消息核对的群友贡献条目。';
+  const description=list.length ? `从 ${n(g.count)} 条群聊消息中选出 ${n(list.length)} 位群友，记录他们${weekly?'本周':'当天'}做了什么。`
+    : '这期'+reportType+'暂无经原消息核对的群友贡献条目。';
   const directory=list.map((p,i)=>`<button class="ed-person-link" type="button" data-person="${i}">${memberIcon(p.senderId,p.name)}${e(p.name)}</button>`).join('');
   const profiles=list.map((p,i)=>`<article class="ed-person" id="edition-person-${i}" tabindex="-1">
     ${memberIcon(p.senderId,p.name,true)}
@@ -347,11 +413,11 @@ function groupPortraits(g){
       ${p.role?`<span class="ed-role">${e(p.role)}</span>`:''}</div>
       <ul class="ed-contributions">${p.contributions.map(c=>`<li>${e(c.text)}${sourcesBlock(c.sources)}</li>`).join('')}</ul>
     </div></article>`).join('');
-  return `<div class="feature-page">${editionCover(g,'群日报','群友画像',description)}
+  return `<div class="feature-page">${editionCover(g,'群'+reportType,'群友画像',description)}
     ${list.length?`<div class="ed-body"><nav class="ed-directory" aria-label="跳至群友画像">${directory}</nav>${profiles}</div>`:''}
   </div>`;
 }
-const groupPages={essence:'群聊精华',portraits:'群友画像',detail:'详细日报'};
+const groupPages={essence:'群聊精华',portraits:'群友画像',detail:'详细'+reportType};
 function showGroupPage(page,updateUrl=true){
   document.querySelectorAll('[data-page-content]').forEach(el=>el.hidden=el.dataset.pageContent!==page);
   document.querySelectorAll('[data-page]').forEach(el=>{
@@ -371,7 +437,7 @@ function installGroupPages(g){
   content.dataset.pageContent='detail';
   const shell=document.createElement('div');
   shell.className='content';
-  shell.innerHTML=`<div class="group-tabs" role="group" aria-label="单群日报页面">
+  shell.innerHTML=`<div class="group-tabs" role="group" aria-label="单群${reportType}页面">
     ${Object.entries(groupPages).map(([key,label])=>`<button type="button" class="group-tab" data-page="${key}">${label}</button>`).join('')}
     </div><div class="feature-content" data-page-content="essence">${groupEssence(g)}</div>
     <div class="feature-content" data-page-content="portraits">${groupPortraits(g)}</div>`;
@@ -389,10 +455,10 @@ function installGroupPages(g){
   const requested=new URLSearchParams(location.hash.slice(1)).get('page');
   showGroupPage(Object.hasOwn(groupPages,requested)?requested:'essence',false);
 }
-function sourcesMD(items){return '来源：'+items.map(s=>s.chat+' / '+s.time+' / '+s.sender+' / 消息 '+s.localId).join('；')+'\n'}
+function sourcesMD(items){return '来源：'+items.map(s=>s.chat+' / '+s.time+' / '+s.sender+(weekly?'':' / 消息 '+s.localId)).join('；')+'\n'}
 function groupMD(g){return '## '+g.name+'｜'+n(g.count)+' 条\n\n'+g.intro+'\n\n'+g.topics.map(t=>'### '+t.title+'\n\n'+t.text+'\n\n'+sourcesMD(t.sources)).join('\n')+((g.openQuestions||[]).length?'\n### 待解决\n\n'+g.openQuestions.map(t=>'- '+t.title+'：'+t.text+'\n  '+sourcesMD(t.sources)).join('\n'):'')+((g.leaderboard||[]).length?'\n### 发言排行（可识别成员）\n\n'+g.leaderboard.map((p,i)=>(i+1)+'. '+p.name+'：'+p.count+' 条').join('\n')+'\n':'')+((g.portraits||[]).length?'\n### 群友画像\n\n'+g.portraits.map(p=>'#### '+p.name+(p.role?'｜'+p.role:'')+'\n\n'+p.contributions.map(c=>'- '+c.text+'\n  '+sourcesMD(c.sources)).join('\n')).join('\n'):'')}
-function markdown(all){const g=D.groups.find(g=>g.id===selected);if(g&&!all)return '# '+g.name+' 群日报｜'+D.date+'\n\n'+groupMD(g)+'\n---\n'+D.scopeNote;let text='# 微信群聊日报｜'+D.date+'\n\n'+D.activeGroups+' 个活跃群 · '+n(D.totalMessages)+' 条消息\n\n## 今日概况\n\n'+D.overview.join('\n\n')+'\n\n## 今日要点\n\n'+D.highlights.map(t=>'### '+t.title+'\n\n'+t.text+'\n\n'+sourcesMD(t.sources)).join('\n')+'\n## 资源与资料\n\n'+D.featured.map(r=>'- '+(r.url?'['+r.title+']('+r.url+')':r.title)+'｜'+r.chat+(r.note?'｜'+r.note:'')).join('\n');if(all)text+='\n\n## 单群日报\n\n'+D.groups.map(groupMD).join('\n\n');return text+'\n\n## 后续关注\n\n'+D.followups.map(t=>'- **'+t.title+'**：'+t.text).join('\n')+'\n\n---\n'+D.scopeNote+'\n'}
-function exportMD(all){const g=D.groups.find(g=>g.id===selected),name=all?'全部群日报':g?g.name:'当日汇总';const blob=new Blob(['\ufeff'+markdown(all)],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(name+'_'+D.date+'.md').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('已导出 '+name)}
+function markdown(all){if(weekly)return weekMarkdown(all);const g=D.groups.find(g=>g.id===selected);if(g&&!all)return '# '+g.name+' 群日报｜'+D.date+'\n\n'+groupMD(g)+'\n---\n'+D.scopeNote;let text='# 微信群聊日报｜'+D.date+'\n\n'+D.activeGroups+' 个活跃群 · '+n(D.totalMessages)+' 条消息\n\n## 今日概况\n\n'+D.overview.join('\n\n')+'\n\n## 今日要点\n\n'+D.highlights.map(t=>'### '+t.title+'\n\n'+t.text+'\n\n'+sourcesMD(t.sources)).join('\n')+'\n## 资源与资料\n\n'+D.featured.map(r=>'- '+(r.url?'['+r.title+']('+r.url+')':r.title)+'｜'+r.chat+(r.note?'｜'+r.note:'')).join('\n');if(all)text+='\n\n## 单群日报\n\n'+D.groups.map(groupMD).join('\n\n');return text+'\n\n## 后续关注\n\n'+D.followups.map(t=>'- **'+t.title+'**：'+t.text).join('\n')+'\n\n---\n'+D.scopeNote+'\n'}
+function exportMD(all){const g=D.groups.find(g=>g.id===selected),name=all?'全部群'+reportType:g?g.name:returnLabel;const blob=new Blob(['\ufeff'+markdown(all)],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(name+'_'+dateLabel+'.md').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('已导出 '+name)}
 document.addEventListener('click',event=>{const btn=event.target.closest('[data-group]');if(!btn)return;selected=btn.dataset.group||null;try{history.replaceState(null,'',selected?'#group='+encodeURIComponent(selected):location.pathname)}catch(err){}render(true)});
 $('#search').addEventListener('input',ev=>{filter=ev.target.value.trim().toLowerCase();nav()});$('#exportAll').onclick=()=>exportMD(true);$('#printTop').onclick=()=>window.print();
 const initialGroup=new URLSearchParams(location.hash.slice(1)).get('group');

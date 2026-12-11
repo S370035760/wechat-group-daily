@@ -6,6 +6,8 @@
 
 在线演示无需登录，使用虚构数据。
 
+**周报已加入当前源码。** 指定群名与起止日期即可通过技能生成同版式的 HTML、Markdown 和长图。旧 v4 Release 压缩包仍是发布时的版本。[虚构周报 HTML 文件](demo/weekly.html) · [群聊精华长图](demo/weekly-essence.png) · [群友画像长图](demo/weekly-portraits.png) · [使用说明](wechat-group-daily/references/weekly.md)
+
 把已有的本机微信群记录整理成一份支持搜索、切换群和核对出处的日报。适用于 Codex 技能。
 
 - **每日总览**：看消息量、活跃群、时段分布和跨群重点。
